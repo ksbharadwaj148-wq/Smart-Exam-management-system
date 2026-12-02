@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Examination Management System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-mark">SE</div>
+    <div class="brand-copy">
+      <div class="eyebrow">LOCAL EXAM OPERATIONS</div>
+      <div class="brand-title">Smart Examination Management System</div>
+    </div>
+    <div class="local-badge"><span></span> Running locally</div>
+  </header>
+
+  <main class="page-shell">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow light">PLAN · SEAT · RANK</p>
+        <h1>One workspace for your examination process.</h1>
+        <p>Create a weekday-only exam timetable, arrange students across halls and classrooms, and rank uploaded marks from highest to lowest.</p>
+        <div class="hero-actions">
+          <a class="button button-light" href="#timetable">Create timetable</a>
+          <a class="hero-link" href="#seating">Arrange seating <span>→</span></a>
+        </div>
+      </div>
+      <div class="hero-orbit" aria-hidden="true">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="orbit-core">EXAM<br><b>DESK</b></div>
+        <div class="orbit-tag tag-top">01 · TIMETABLE</div>
+        <div class="orbit-tag tag-right">02 · SEATING</div>
+        <div class="orbit-tag tag-bottom">03 · RESULTS</div>
+      </div>
+    </section>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack" aria-live="polite">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}"><span class="flash-icon">{% if category == 'success' %}✓{% elif category == 'warning' %}!{% else %}×{% endif %}</span>{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <section class="overview-grid">
+      <a class="overview-card" href="#timetable">
+        <div class="overview-icon blue">▦</div><div><span>MODULE 01</span><h3>Timetable generation</h3><p>Subjects, date range and preparation breaks.</p></div><b>→</b>
+      </a>
+      <a class="overview-card" href="#seating">
+        <div class="overview-icon green">▤</div><div><span>MODULE 02</span><h3>Seating arrangement</h3><p>Year mixing, room dimensions and table gaps.</p></div><b>→</b>
+      </a>
+      <a class="overview-card" href="#ranking">
+        <div class="overview-icon amber">↗</div><div><span>MODULE 03</span><h3>Marks and ranking</h3><p>Upload marks and sort students by score.</p></div><b>→</b>
+      </a>
+    </section>
+
+    <section class="module-section" id="timetable">
+      <div class="section-heading">
+        <div><p class="eyebrow">MODULE 01</p><h2>Exam timetable generation</h2><p class="section-subtitle">Enter your subjects and exam window. The planner avoids Saturdays and Sundays and spaces exams for preparation.</p></div>
+        <div class="step-pill">01 <span>/ 03</span></div>
+      </div>
+      <div class="module-layout">
+        <form class="panel form-panel" method="post" action="{{ url_for('generate_timetable_route') }}">
+          <div class="panel-heading"><div><h3>Timetable details</h3><p>One subject per line, or separate subjects with commas.</p></div><span class="panel-icon">▦</span></div>
+          <div class="field-grid two-cols">
+            <div><label class="field-label" for="subject_count">How many subjects? <em>Required</em></label><input type="number" id="subject_count" name="subject_count" min="1" step="1" placeholder="e.g. 4" required></div>
+            <div><label class="field-label" for="start_date">Exam start date</label><input type="date" id="start_date" name="start_date" required></div>
+          </div>
+          <label class="field-label" for="subject_names">Enter the name of every subject <em>Required</em></label>
+          <textarea id="subject_names" name="subject_names" rows="5" placeholder="Mathematics&#10;Data Structures&#10;Artificial Intelligence&#10;Operating Systems" required></textarea>
+          <div class="field-grid two-cols">
+            <div><label class="field-label" for="end_date">Exam end date</label><input type="date" id="end_date" name="end_date" required></div>
+            <div><label class="field-label">Subject list check</label><div class="count-hint"><b id="subject-name-count">0</b> unique names detected · must match the count above.</div></div>
+          </div>
+          <label class="field-label" for="preferred_gap">Preferred preparation break</label>
+          <select id="preferred_gap" name="preferred_gap">
+            <option value="2" selected>2 full days between exams</option>
+            <option value="1">1 full day between exams</option>
+          </select>
+          <div class="hint-box"><b>Automatic adjustment:</b> The planner first tries your preferred break. If all subjects do not fit, it reduces the break only as much as needed. Exams are never placed on Saturday or Sunday.</div>
+          <button class="button button-primary full-button" type="submit">Generate exam timetable <span>→</span></button>
+        </form>
+
+        <div class="panel result-panel">
+          <div class="panel-heading"><div><h3>Generated timetable</h3><p>Your latest saved timetable appears here.</p></div><span class="status-chip {% if timetable %}status-ready{% else %}status-empty{% endif %}">{% if timetable %}READY{% else %}WAITING{% endif %}</span></div>
+          {% if timetable %}
+            <div class="result-meta"><span>{{ timetable.entries|length }} subjects</span><span>{{ timetable.start_date }} → {{ timetable.end_date }}</span></div>
+            <div class="notice success-notice">✓ {{ timetable.notice }}</div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>#</th><th>Subject</th><th>Exam date</th><th>Day</th></tr></thead>
+                <tbody>{% for item in timetable.entries %}<tr><td class="muted-cell">{{ loop.index }}</td><td class="strong-cell">{{ item.subject }}</td><td>{{ item.display_date }}</td><td><span class="weekday-tag">{{ item.day }}</span></td></tr>{% endfor %}</tbody>
+              </table>
+            </div>
+            <div class="result-footer"><span>Generated {{ timetable.generated_at }}</span><a class="button button-outline" href="{{ url_for('export_result', result_type='timetable') }}">↓ Export CSV</a></div>
+          {% else %}
+            <div class="empty-state"><div class="empty-illustration">▦</div><h4>No timetable yet</h4><p>Fill in the subject list and date range. Your generated exam schedule will appear here.</p></div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <section class="module-section" id="seating">
+      <div class="section-heading">
+        <div><p class="eyebrow">MODULE 02</p><h2>Student seating arrangement</h2><p class="section-subtitle">Upload a student list or enter year-wise counts. Room capacity is calculated from room dimensions, table size and spacing.</p></div>
+        <div class="step-pill">02 <span>/ 03</span></div>
+      </div>
+      <form class="panel form-panel seating-form" method="post" action="{{ url_for('generate_seating_route') }}" enctype="multipart/form-data">
+        <div class="panel-heading"><div><h3>Student and room details</h3><p>Uploaded student data takes priority over manual year counts.</p></div><span class="panel-icon">▤</span></div>
+        <div class="form-columns">
+          <div class="form-column">
+            <div class="subsection-heading"><span class="number-dot">A</span><div><h4>Student information</h4><p>Use a dataset or enter the number of students in each year.</p></div></div>
+            <label class="field-label" for="student_file">Upload student dataset <span class="optional">Optional · CSV / XLSX</span></label>
+            <div class="upload-box"><input type="file" id="student_file" name="student_file" accept=".csv,.xlsx,.xlsm"><span class="upload-note">Required columns: <b>name</b>, <b>year</b>. Student ID is optional.</span></div>
+            <a class="text-link" href="{{ url_for('download_template', template_name='students') }}">Download student CSV template ↓</a>
+            <div class="divider-label"><span>OR ENTER COUNTS MANUALLY</span></div>
+            <div id="year-rows" class="repeat-list">
+              <div class="repeat-row year-row">
+                <div><label class="mini-label">Year / cohort</label><input type="text" name="year_name[]" value="1st Year" placeholder="e.g. 1st Year"></div>
+                <div><label class="mini-label">Number of students</label><input type="number" min="0" name="year_count[]" value="100" placeholder="100"></div>
+                <button type="button" class="remove-row" aria-label="Remove year" disabled>×</button>
+              </div>
+              <div class="repeat-row year-row">
+                <div><label class="mini-label">Year / cohort</label><input type="text" name="year_name[]" value="2nd Year" placeholder="e.g. 2nd Year"></div>
+                <div><label class="mini-label">Number of students</label><input type="number" min="0" name="year_count[]" value="100" placeholder="100"></div>
+                <button type="button" class="remove-row" aria-label="Remove year">×</button>
+              </div>
+            </div>
+            <button type="button" class="add-row-button" id="add-year">＋ Add another year</button>
+          </div>
+
+          <div class="form-column">
+            <div class="subsection-heading"><span class="number-dot">B</span><div><h4>Room details</h4><p>Choose Hall or Classroom for each room.</p></div></div>
+            <div id="room-rows" class="repeat-list room-list">
+              <div class="room-card">
+                <div class="room-card-top"><b>Room 1</b><button type="button" class="remove-row remove-room" aria-label="Remove room" disabled>×</button></div>
+                <div class="room-grid-fields">
+                  <div class="span-two"><label class="mini-label">Room name</label><input type="text" name="room_name[]" value="Main Hall" required></div>
+                  <div class="span-two"><label class="mini-label">Venue type</label><select name="room_type[]"><option value="hall">Hall · 1 student per table</option><option value="classroom">Classroom · up to 3 students per table</option></select></div>
+                  <div><label class="mini-label">Length</label><input type="number" name="room_length[]" min="0.1" step="0.1" value="30" required></div>
+                  <div><label class="mini-label">Breadth</label><input type="number" name="room_breadth[]" min="0.1" step="0.1" value="18" required></div>
+                  <div class="span-two"><label class="mini-label">Dimension unit</label><select name="room_unit[]"><option value="ft" selected>Feet (ft)</option><option value="m">Metres (m)</option></select></div>
+                </div>
+              </div>
+            </div>
+            <button type="button" class="add-row-button" id="add-room">＋ Add another room</button>
+          </div>
+        </div>
+
+        <div class="spacing-settings">
+          <div class="subsection-heading"><span class="number-dot">C</span><div><h4>Table size and safety gaps</h4><p>All values below are in metres. The application calculates how many tables fit.</p></div></div>
+          <div class="settings-grid">
+            <div><label class="mini-label">Hall table width (m)</label><input type="number" name="hall_table_width" min="0.1" step="0.05" value="0.75"></div>
+            <div><label class="mini-label">Classroom table width (m)</label><input type="number" name="classroom_table_width" min="0.1" step="0.05" value="1.8"></div>
+            <div><label class="mini-label">Table depth (m)</label><input type="number" name="table_depth" min="0.1" step="0.05" value="0.6"></div>
+            <div><label class="mini-label">Gap between tables across (m)</label><input type="number" name="horizontal_gap" min="0" step="0.05" value="0.9"></div>
+            <div><label class="mini-label">Gap between table rows (m)</label><input type="number" name="vertical_gap" min="0" step="0.05" value="1.0"></div>
+          </div>
+        </div>
+        <div class="seating-rule"><b>Year-mixing rule:</b> Students are placed so that immediate left/right/front/back neighbouring seats have different years wherever the room capacity and cohort sizes allow. In a classroom, each table can hold up to three students.</div>
+        <button class="button button-primary full-button" type="submit">Calculate rooms and generate seating <span>→</span></button>
+      </form>
+
+      <div class="panel result-panel seating-results">
+        <div class="panel-heading"><div><h3>Generated seating plan</h3><p>Room-by-room capacity and assigned student seats.</p></div><span class="status-chip {% if seating %}status-ready{% else %}status-empty{% endif %}">{% if seating %}READY{% else %}WAITING{% endif %}</span></div>
+        {% if seating %}
+          <div class="stat-grid four-stats">
+            <div class="stat-card"><span>STUDENTS</span><b>{{ seating.total_students }}</b></div>
+            <div class="stat-card"><span>ROOM CAPACITY</span><b>{{ seating.total_capacity }}</b></div>
+            <div class="stat-card"><span>TOTAL TABLES</span><b>{{ seating.total_tables }}</b></div>
+            <div class="stat-card"><span>SAME-YEAR NEIGHBOURS</span><b class="{% if seating.adjacent_same_year_pairs == 0 %}good-number{% else %}bad-number{% endif %}">{{ seating.adjacent_same_year_pairs }}</b></div>
+          </div>
+          <div class="result-meta"><span>{{ seating.source }}</span><span>Generated {{ seating.generated_at }}</span></div>
+          {% for warning in seating.warnings %}<div class="notice warning-notice">! {{ warning }}</div>{% endfor %}
+          {% for warning in seating.import_warnings %}<div class="notice warning-notice">! {{ warning }}</div>{% endfor %}
+          <div class="room-result-list">
+            {% for room in seating.rooms %}
+              <details class="room-result" {% if loop.first %}open{% endif %}>
+                <summary>
+                  <div><b>{{ room.name }}</b><span>{{ room.type }} · {{ room.rows }} rows × {{ room.tables_per_row }} tables per row</span></div>
+                  <div class="room-summary-stats"><span>{{ room.students_assigned }} students</span><span>{{ room.total_seats }} seats</span><span>{{ room.total_tables }} tables</span></div>
+                </summary>
+                <div class="room-detail-body">
+                  <div class="layout-note">Seat map · each outlined group represents one table. Blank seats are unused.</div>
+                  <div class="seat-map-wrap">
+                    {% for table_row in range(room.rows) %}
+                      <div class="seat-table-row">
+                        {% for table_col in range(room.tables_per_row) %}
+                          {% set table = room.tables[table_row * room.tables_per_row + table_col] %}
+                          <div class="desk-block">
+                            <div class="desk-label">{{ table.table_id }}</div>
+                            <div class="desk-seats">
+                              {% for seat in table.seats %}
+                                <div class="seat-chip {% if seat.student_id %}seat-filled{% else %}seat-empty{% endif %}" title="{% if seat.student_id %}{{ seat.name }} · {{ seat.year }}{% else %}Empty seat{% endif %}">
+                                  {% if seat.student_id %}<b>{{ seat.year }}</b><small>{{ seat.student_id }}</small>{% else %}<small>Empty</small>{% endif %}
+                                </div>
+                              {% endfor %}
+                            </div>
+                          </div>
+                        {% endfor %}
+                      </div>
+                    {% endfor %}
+                  </div>
+                </div>
+              </details>
+            {% endfor %}
+          </div>
+          <div class="table-section-heading"><h4>Student seat list</h4><span>{{ seating.seat_list|length }} allocated</span></div>
+          <div class="table-wrap scroll-table">
+            <table><thead><tr><th>Room</th><th>Table</th><th>Seat</th><th>Student ID</th><th>Student name</th><th>Year</th></tr></thead>
+              <tbody>{% for item in seating.seat_list %}<tr><td>{{ item.room }}</td><td>{{ item.table_id }}</td><td>{{ item.seat }}</td><td class="strong-cell">{{ item.student_id }}</td><td>{{ item.name }}</td><td><span class="year-tag">{{ item.year }}</span></td></tr>{% endfor %}</tbody>
+            </table>
+          </div>
+          <div class="result-footer"><span>Seating plan saved on this computer</span><a class="button button-outline" href="{{ url_for('export_result', result_type='seating') }}">↓ Export CSV</a></div>
+        {% else %}
+          <div class="empty-state"><div class="empty-illustration">▤</div><h4>No seating arrangement yet</h4><p>Upload your student dataset or enter student counts, then add your room dimensions to calculate the seating plan.</p></div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="module-section" id="ranking">
+      <div class="section-heading">
+        <div><p class="eyebrow">MODULE 03</p><h2>Marks processing and ranking</h2><p class="section-subtitle">Upload marks in CSV or Excel format. The system validates scores and sorts students in descending order.</p></div>
+        <div class="step-pill">03 <span>/ 03</span></div>
+      </div>
+      <div class="module-layout ranking-layout">
+        <form class="panel form-panel" method="post" action="{{ url_for('generate_ranking_route') }}" enctype="multipart/form-data">
+          <div class="panel-heading"><div><h3>Marks dataset</h3><p>Year, Name and Marks are required; Student ID is optional.</p></div><span class="panel-icon">↗</span></div>
+          <label class="field-label" for="marks_file">Upload marks file <em>Required · CSV / XLSX</em></label>
+          <div class="upload-box"><input type="file" id="marks_file" name="marks_file" accept=".csv,.xlsx,.xlsm" required><span class="upload-note">Required columns: <b>year</b>, <b>name</b>, <b>marks</b>. Optional: <b>student_id</b>.</span></div>
+          <a class="text-link" href="{{ url_for('download_template', template_name='marks') }}">Download marks CSV template ↓</a>
+          <div class="field-block"><label class="field-label" for="max_marks">Maximum possible marks</label><input type="number" id="max_marks" name="max_marks" min="0.01" step="0.01" value="100" required><small class="helper-text">Rows with marks below 0 or above this maximum are skipped.</small></div>
+          <div class="hint-box"><b>Ranking rule:</b> Each year has its own ranking starting from Rank 1. First Year is compared only with First Year, Second Year only with Second Year, and so on. Equal marks within the same year receive the same rank.</div>
+          <button class="button button-primary full-button" type="submit">Process marks and rank students <span>→</span></button>
+        </form>
+        <div class="panel result-panel">
+          <div class="panel-heading"><div><h3>Year-wise student ranking</h3><p>Each academic year is ranked separately from highest to lowest.</p></div><span class="status-chip {% if ranking %}status-ready{% else %}status-empty{% endif %}">{% if ranking %}READY{% else %}WAITING{% endif %}</span></div>
+          {% if ranking %}
+            <div class="result-meta"><span>{{ ranking.count }} valid students</span><span>{{ ranking.year_count }} separate year ranking(s)</span></div>
+            {% for warning in ranking.warnings %}<div class="notice warning-notice">! {{ warning }}</div>{% endfor %}
+            {% for group in ranking.year_groups %}
+              <section class="ranking-year-group">
+                <div class="ranking-year-heading"><h4>{{ group.year }} Ranking</h4><span>{{ group.count }} students · ranks restart at 1</span></div>
+                <div class="top-performer"><div class="trophy-icon">★</div><div><span>{{ group.year|upper }} TOP SCORER</span><b>{{ group.top_scorer.name }}</b><small>{{ group.top_scorer.marks|round(2) }} / {{ ranking.max_marks|round(2) }} marks</small></div><strong>#1</strong></div>
+                <div class="table-wrap">
+                  <table><thead><tr><th>Rank</th><th>Student ID</th><th>Name</th><th>Marks</th></tr></thead>
+                    <tbody>{% for item in group.records %}<tr><td><span class="rank-badge {% if item.rank == 1 %}rank-first{% endif %}">{{ item.rank }}</span></td><td>{{ item.student_id }}</td><td class="strong-cell">{{ item.name }}</td><td><b>{{ item.marks|round(2) }}</b><span class="marks-max"> / {{ ranking.max_marks|round(2) }}</span></td></tr>{% endfor %}</tbody>
+                  </table>
+                </div>
+              </section>
+            {% endfor %}
+            <div class="result-footer"><span>Ranks are calculated separately within each year</span><a class="button button-outline" href="{{ url_for('export_result', result_type='ranking') }}">↓ Export CSV</a></div>
+          {% else %}
+            <div class="empty-state"><div class="empty-illustration">↗</div><h4>No marks uploaded yet</h4><p>Upload your marks dataset with a Year column. Each year will receive its own ranking, starting from Rank 1.</p></div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <section class="final-report">
+      <div><p class="eyebrow light">EXAM ADMINISTRATION</p><h2>Three modules. One final report.</h2><p>Generate the timetable, seating plan and student ranking. Export each result as a CSV file for sharing or further analysis.</p></div>
+      <div class="report-checks"><span>✓ Timetable</span><span>✓ Room-wise seating</span><span>✓ Marks ranking</span></div>
+    </section>
+    <footer class="footer"><span>Smart Examination Management System</span><span>Local-first · Data saved on this computer</span></footer>
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
